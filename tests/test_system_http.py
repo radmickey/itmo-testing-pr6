@@ -43,3 +43,25 @@ def test_http_invalid_booking_has_no_side_effects(tmp_path):
     assert response.json() == {"detail": "INVALID_BOOKING_DURATION"}
     assert client.get("/rooms/r1/bookings").json() == []
     external.send_booking_created.assert_not_called()
+
+
+def test_unknown_room_and_booking(tmp_path):
+    external = Mock()
+    client = TestClient(create_application(tmp_path / "db.sqlite3", external,
+                                           lambda: datetime(2026, 12, 8, 9)))
+    assert client.post("/bookings", json={**BODY, "room_id": "unknown"}).json() == {"detail": "ROOM_NOT_FOUND"}
+    assert client.get("/bookings/unknown").json() == {"detail": "BOOKING_NOT_FOUND"}
+    assert client.post("/bookings/unknown/cancel", json={"user_id": "u1"}).json() == {"detail": "BOOKING_NOT_FOUND"}
+    external.send_booking_created.assert_not_called()
+
+
+def test_default_application_uses_configured_database(tmp_path, monkeypatch):
+    db = tmp_path / "configured.sqlite3"
+    monkeypatch.setenv("BOOKING_DB", str(db))
+    client = TestClient(create_application())
+    # A distant future date keeps this test independent of the wall clock.
+    response = client.post("/bookings", json={**BODY, "start": "2099-12-08T10:00:00",
+                                               "end": "2099-12-08T11:00:00"})
+    assert response.status_code == 201
+    assert db.is_file()
+    assert client.post(f"/bookings/{response.json()['id']}/cancel", json={"user_id": "u1"}).status_code == 200

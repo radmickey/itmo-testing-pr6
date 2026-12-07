@@ -2,9 +2,9 @@ from tempfile import TemporaryDirectory
 from pathlib import Path
 from datetime import datetime
 from unittest import TestCase
-from unittest.mock import Mock
+from unittest.mock import create_autospec
 
-from booking.notification import NotificationAdapter
+from booking.notification import NotificationAdapter, NotificationService
 from booking.service import BookingService, BookingError
 
 
@@ -12,7 +12,7 @@ class TestNotificationContract(TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.external = Mock()
+        self.external = create_autospec(NotificationService, instance=True, spec_set=True)
         self.start = datetime(2026, 12, 8, 10, 15, 30)
         self.end = datetime(2026, 12, 8, 11, 45, 45)
         self.service = BookingService(Path(directory.name) / "db.sqlite3",
